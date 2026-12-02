@@ -56,3 +56,8 @@ scripts/clean_dataset.py
 README.md
 ```
 
+
+
+## Live app
+
+[Open Retail Pulse](https://retail-pulse-dashboard-c4eacpxm8urckqd3n4emdp.streamlit.app/)
