@@ -4,10 +4,11 @@ A Streamlit BI app built on the UCI Online Retail dataset. Explore sales trends,
 
 ## Highlights
 
-- Three sidebar filters: invoice date, market, and product text search, each with safe empty-state handling.
+- Six sidebar filters: invoice date, market, product name, customer type, weekday, and order hour, with safe empty-state handling.
 - Five KPI cards: net sales, orders, customers, average order value, and units sold. The first four compare against the previous period of equal length.
 - Five interactive Plotly views: monthly sales trend, top markets, best-selling products, orders-versus-sales relationship, and weekday/hour heatmap.
 - Filter-aware insight callout and one-click CSV download of every matching transaction.
+- Warm cream, terracotta, plum, and sage visual theme.
 - Clean, cached data loading through a path relative to `app.py`.
 
 ## Run locally

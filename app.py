@@ -10,24 +10,25 @@ st.set_page_config(page_title="Retail Pulse | Sales Intelligence", page_icon="�
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
-:root { --ink:#15243a; --muted:#748198; --line:#e7ebf1; --blue:#315efb; --teal:#13a89e; }
+:root { --ink:#392b3d; --muted:#847984; --line:#eadfd5; --paper:#f7f1e8; --card:#fffdf9; --terracotta:#bd644e; --sage:#718b73; --plum:#554157; }
 html, body, [class*="css"] { font-family:'DM Sans',sans-serif; }
-.stApp { background:linear-gradient(180deg,#f7f9fc 0%,#f4f6fa 100%); color:var(--ink); }
-h1,h2,h3 { font-family:'Manrope',sans-serif; letter-spacing:-.035em; }
-.block-container { padding-top:2.1rem; max-width:1500px; }
-[data-testid="stSidebar"] { background:#fff; border-right:1px solid var(--line); }
-[data-testid="stMetric"] { background:white; border:1px solid var(--line); border-radius:16px; padding:18px 20px; box-shadow:0 4px 18px rgba(31,48,77,.035); }
-[data-testid="stMetricLabel"] { color:#748198; font-weight:600; }
-[data-testid="stMetricValue"] { color:#15243a; font-family:'Manrope',sans-serif; }
+.stApp { background:radial-gradient(ellipse at 8% 0%,#fbf3e7 0%,transparent 38%),linear-gradient(180deg,#f7f1e8 0%,#f5eee7 100%); color:var(--ink); }
+h1,h2,h3 { font-family:'Manrope',sans-serif; letter-spacing:-.035em; color:var(--ink); }
+.block-container { padding-top:2rem; max-width:1500px; }
+[data-testid="stSidebar"] { background:#fdf9f3; border-right:1px solid var(--line); }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h3 { color:var(--plum); }
+[data-testid="stMetric"] { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; box-shadow:0 8px 24px rgba(73,48,55,.045); }
+[data-testid="stMetricLabel"] { color:var(--muted); font-weight:600; }
+[data-testid="stMetricValue"] { color:var(--ink); font-family:'Manrope',sans-serif; }
 [data-testid="stMetricDelta"] { font-size:.83rem; }
-[data-testid="stPlotlyChart"] { background:#fff; border:1px solid var(--line); border-radius:16px; padding:12px; box-shadow:0 4px 18px rgba(31,48,77,.035); }
-.eyebrow { color:#315efb; text-transform:uppercase; letter-spacing:.12em; font-size:.75rem; font-weight:700; }
-.hero { background:linear-gradient(115deg,#152c55,#234a8c 65%,#277e91); border-radius:22px; padding:27px 32px; color:#fff; margin-bottom:22px; }
+[data-testid="stPlotlyChart"] { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:12px; box-shadow:0 8px 24px rgba(73,48,55,.04); }
+.eyebrow { color:#f1c9a9; text-transform:uppercase; letter-spacing:.13em; font-size:.73rem; font-weight:700; }
+.hero { background:linear-gradient(115deg,#3c3044 0%,#72515b 58%,#bd644e 100%); border-radius:24px; padding:30px 34px; color:#fff; margin-bottom:22px; box-shadow:0 16px 35px rgba(82,52,63,.15); }
 .hero h1 { color:#fff; font-size:2rem; margin:.25rem 0 .35rem; }
-.hero p { color:#d5e0f1; margin:0; }
-.insight { background:#eef4ff; border-left:4px solid #315efb; padding:14px 18px; border-radius:10px; color:#263858; margin:.5rem 0 1rem; }
-.small-note { color:#748198; font-size:.82rem; }
+.hero p { color:#f4e7df; margin:0; }
+.insight { background:#f4e8dc; border-left:4px solid var(--terracotta); padding:15px 18px; border-radius:10px; color:#493943; margin:.5rem 0 1rem; }
+.small-note { color:var(--muted); font-size:.82rem; }
+button[kind="primary"], .stDownloadButton button { border-radius:11px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -39,6 +40,8 @@ def load_data(path: str) -> pd.DataFrame:
     df["YearMonth"] = df["InvoiceDate"].dt.to_period("M").dt.to_timestamp()
     df["Weekday"] = df["InvoiceDate"].dt.day_name()
     df["Hour"] = df["InvoiceDate"].dt.hour
+    orders_per_customer = df.groupby("CustomerID")["InvoiceNo"].transform("nunique")
+    df["CustomerType"] = orders_per_customer.gt(1).map({True:"Returning", False:"First-time"})
     return df.dropna(subset=["InvoiceDate", "Revenue", "Quantity", "Country"])
 
 if not DATA_PATH.exists():
@@ -52,13 +55,18 @@ except Exception as exc:
     st.stop()
 
 st.sidebar.markdown("### 🛍️ Retail Pulse")
-st.sidebar.caption("Interactive sales intelligence")
+st.sidebar.caption("Shape the view with your filters")
 st.sidebar.markdown("---")
 min_date, max_date = data["InvoiceDate"].dt.date.min(), data["InvoiceDate"].dt.date.max()
 date_range = st.sidebar.date_input("Invoice date range", value=(min_date, max_date), min_value=min_date, max_value=max_date)
 country_options = sorted(data["Country"].dropna().unique().tolist())
-selected_countries = st.sidebar.multiselect("Markets", country_options, default=["United Kingdom"] if "United Kingdom" in country_options else country_options[:1])
-product_search = st.sidebar.text_input("Product contains", placeholder="e.g. candle, bag, heart")
+selected_countries = st.sidebar.multiselect("Markets", country_options, default=[] , help="Leave empty to include every market.")
+product_search = st.sidebar.text_input("Product name", placeholder="Try: candle, bag, heart")
+customer_types = ["First-time", "Returning"]
+selected_customer_types = st.sidebar.multiselect("Customer type", customer_types, default=customer_types)
+weekday_options = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+selected_weekdays = st.sidebar.multiselect("Day of week", weekday_options, default=weekday_options)
+selected_hours = st.sidebar.slider("Order hour", min_value=0, max_value=23, value=(0, 23), format="%d:00")
 
 if isinstance(date_range, (tuple, list)) and len(date_range) == 2:
     start_date, end_date = date_range
@@ -69,10 +77,15 @@ if selected_countries:
     mask &= data["Country"].isin(selected_countries)
 if product_search.strip():
     mask &= data["Description"].str.contains(product_search.strip(), case=False, na=False, regex=False)
+if selected_customer_types:
+    mask &= data["CustomerType"].isin(selected_customer_types)
+if selected_weekdays:
+    mask &= data["Weekday"].isin(selected_weekdays)
+mask &= data["Hour"].between(selected_hours[0], selected_hours[1])
 filtered = data.loc[mask].copy()
 
 st.markdown(f"""
-<div class="hero"><div class="eyebrow" style="color:#a9c4ff">Sales intelligence · UCI Online Retail</div>
+<div class="hero"><div class="eyebrow">Sales intelligence · UCI Online Retail</div>
 <h1>Retail Pulse</h1><p>Understand what sells, where customers shop, and how performance changes over time.</p></div>
 """, unsafe_allow_html=True)
 
@@ -89,6 +102,11 @@ if selected_countries:
     prior_mask &= data["Country"].isin(selected_countries)
 if product_search.strip():
     prior_mask &= data["Description"].str.contains(product_search.strip(), case=False, na=False, regex=False)
+if selected_customer_types:
+    prior_mask &= data["CustomerType"].isin(selected_customer_types)
+if selected_weekdays:
+    prior_mask &= data["Weekday"].isin(selected_weekdays)
+prior_mask &= data["Hour"].between(selected_hours[0], selected_hours[1])
 prior = data.loc[prior_mask]
 revenue = filtered["Revenue"].sum()
 prior_revenue = prior["Revenue"].sum()
@@ -117,38 +135,38 @@ st.markdown("### Performance overview")
 left,right = st.columns([1.55,1])
 with left:
     monthly = filtered.groupby("YearMonth",as_index=False).agg(Sales=("Revenue","sum"),Orders=("InvoiceNo","nunique"))
-    fig=px.area(monthly,x="YearMonth",y="Sales",markers=True,title="Sales trend by month",color_discrete_sequence=["#315efb"])
-    fig.update_traces(fill="tozeroy",fillcolor="rgba(49,94,251,.10)",line=dict(width=3))
-    fig.update_layout(yaxis_title="Sales (£)",xaxis_title="",hovermode="x unified",margin=dict(l=15,r=15,t=55,b=10),paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="white")
-    fig.update_xaxes(showgrid=False); fig.update_yaxes(gridcolor="#edf0f5",tickprefix="£",zeroline=False)
+    fig=px.area(monthly,x="YearMonth",y="Sales",markers=True,title="Sales trend by month",color_discrete_sequence=["#bd644e"])
+    fig.update_traces(fill="tozeroy",fillcolor="rgba(189,100,78,.13)",line=dict(width=3))
+    fig.update_layout(yaxis_title="Sales (£)",xaxis_title="",hovermode="x unified",margin=dict(l=15,r=15,t=55,b=10),paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="#fffdf9",font_color="#392b3d")
+    fig.update_xaxes(showgrid=False); fig.update_yaxes(gridcolor="#eee5dc",tickprefix="£",zeroline=False)
     st.plotly_chart(fig,use_container_width=True)
 with right:
     countries=filtered.groupby("Country",as_index=False).agg(Sales=("Revenue","sum"),Orders=("InvoiceNo","nunique")).sort_values("Sales",ascending=False).head(10).sort_values("Sales")
-    fig=px.bar(countries,x="Sales",y="Country",orientation="h",title="Top markets by sales",color="Sales",color_continuous_scale=["#a9bcff","#315efb"],hover_data={"Orders":True,"Sales":":,.2f"})
-    fig.update_layout(coloraxis_showscale=False,xaxis_title="Sales (£)",yaxis_title="",margin=dict(l=8,r=10,t=55,b=10),paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="white")
-    fig.update_xaxes(gridcolor="#edf0f5",tickprefix="£"); fig.update_yaxes(showgrid=False)
+    fig=px.bar(countries,x="Sales",y="Country",orientation="h",title="Top markets by sales",color="Sales",color_continuous_scale=["#ead9c8","#a64f4b"],hover_data={"Orders":True,"Sales":":,.2f"})
+    fig.update_layout(coloraxis_showscale=False,xaxis_title="Sales (£)",yaxis_title="",margin=dict(l=8,r=10,t=55,b=10),paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="#fffdf9",font_color="#392b3d")
+    fig.update_xaxes(gridcolor="#eee5dc",tickprefix="£"); fig.update_yaxes(showgrid=False)
     st.plotly_chart(fig,use_container_width=True)
 
 middle,left2,right2=st.columns([1.1,1,1])
 with middle:
     products=filtered.groupby("Description",as_index=False).agg(Sales=("Revenue","sum"),Units=("Quantity","sum")).nlargest(10,"Sales").sort_values("Sales")
-    fig=px.bar(products,x="Sales",y="Description",orientation="h",title="Best-selling products by revenue",color_discrete_sequence=["#13a89e"],hover_data={"Units":True,"Sales":":,.2f"})
-    fig.update_layout(xaxis_title="Sales (£)",yaxis_title="",margin=dict(l=8,r=10,t=55,b=10),paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="white")
-    fig.update_xaxes(gridcolor="#edf0f5",tickprefix="£");fig.update_yaxes(showgrid=False)
+    fig=px.bar(products,x="Sales",y="Description",orientation="h",title="Best-selling products by revenue",color_discrete_sequence=["#718b73"],hover_data={"Units":True,"Sales":":,.2f"})
+    fig.update_layout(xaxis_title="Sales (£)",yaxis_title="",margin=dict(l=8,r=10,t=55,b=10),paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="#fffdf9",font_color="#392b3d")
+    fig.update_xaxes(gridcolor="#eee5dc",tickprefix="£");fig.update_yaxes(showgrid=False)
     st.plotly_chart(fig,use_container_width=True)
 with left2:
     relation=filtered.groupby("Country",as_index=False).agg(Sales=("Revenue","sum"),Orders=("InvoiceNo","nunique"),Customers=("CustomerID","nunique")).nlargest(80,"Sales")
-    fig=px.scatter(relation,x="Orders",y="Sales",size="Customers",color="Customers",hover_name="Country",title="Market scale: orders vs sales",color_continuous_scale="Tealgrn",size_max=42)
-    fig.update_layout(xaxis_title="Orders",yaxis_title="Sales (£)",margin=dict(l=12,r=12,t=55,b=10),paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="white")
-    fig.update_xaxes(gridcolor="#edf0f5");fig.update_yaxes(gridcolor="#edf0f5",tickprefix="£")
+    fig=px.scatter(relation,x="Orders",y="Sales",size="Customers",color="Customers",hover_name="Country",title="Market scale: orders vs sales",color_continuous_scale=["#e9d7bd","#718b73"],size_max=42)
+    fig.update_layout(xaxis_title="Orders",yaxis_title="Sales (£)",margin=dict(l=12,r=12,t=55,b=10),paper_bgcolor="rgba(0,0,0,0)",plot_bgcolor="#fffdf9",font_color="#392b3d")
+    fig.update_xaxes(gridcolor="#eee5dc");fig.update_yaxes(gridcolor="#eee5dc",tickprefix="£")
     st.plotly_chart(fig,use_container_width=True)
 with right2:
     weekday_order=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
     heat=filtered.groupby(["Weekday","Hour"],as_index=False).agg(Orders=("InvoiceNo","nunique"))
     heat["Weekday"]=pd.Categorical(heat["Weekday"],categories=weekday_order,ordered=True)
     pivot=heat.pivot(index="Weekday",columns="Hour",values="Orders").fillna(0)
-    fig=px.imshow(pivot,aspect="auto",color_continuous_scale="Blues",title="When orders happen",labels=dict(x="Hour of day",y="Weekday",color="Orders"))
-    fig.update_layout(margin=dict(l=12,r=10,t=55,b=10),paper_bgcolor="rgba(0,0,0,0)")
+    fig=px.imshow(pivot,aspect="auto",color_continuous_scale="YlOrBr",title="When orders happen",labels=dict(x="Hour of day",y="Weekday",color="Orders"))
+    fig.update_layout(margin=dict(l=12,r=10,t=55,b=10),paper_bgcolor="rgba(0,0,0,0)",font_color="#392b3d")
     st.plotly_chart(fig,use_container_width=True)
 
 # Plain-language callout from the active filter context.
